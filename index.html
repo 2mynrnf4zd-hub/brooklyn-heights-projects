@@ -157,6 +157,10 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);padd
 /* data page */
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media (max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+tr.grouprow td{background:var(--accent-soft);padding-top:10px}
+tr.totalrow td{font-weight:700;border-top:1px solid var(--line)}
+.muted{color:var(--muted)}
+sup.fn{color:var(--accent);font-weight:700;margin-left:2px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tile .k{font-size:.78rem;color:var(--muted)}
 .tile .v{font-family:var(--display);font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -290,7 +294,7 @@ function header(p){
   return h;
 }
 function status(p){
-  const s=section("status","Where we stand",p.status.headline);
+  const s=section("status","Where we stand","");s.querySelector("h2").innerHTML=cite(esc(p.status.headline));
   const g=el("div","status");const c=el("div","card");
   c.appendChild(ct("span","pill "+(TONE[p.status.tone]||"p-est"),p.status.pill));
   p.status.paragraphs.forEach(t=>c.appendChild(html("p",null,cite(t))));
@@ -438,6 +442,36 @@ function mini(prof,key){
   const t=TABLE[key];if(t){const sl=html("div","src","Source: Census ACS 5-year, table "+t+dsup(t)+" · ");YRS.forEach((y,i)=>{sl.appendChild(link(prof.acs_periods[y],tableUrl(t,y)));sl.appendChild(document.createTextNode(i<YRS.length-1?", ":" · "))});sl.appendChild(link("saved data",api("api/profile/raw/"+t)));card.appendChild(sl)}
   return card;
 }
+// Homes finished after the survey period, under construction or planned (profile/new-homes.json, curated).
+function nhTotals(prof){const nh=prof.new_homes,now=prof.acs[LATEST].bh;if(!nh)return null;const per=now.persons_per_household*(1-now.pct_vacant/100);
+  const t={per};Object.keys(nh.groups).forEach(g=>{const rs=nh.rows.filter(r=>r.g===g);t[g]={homes:rs.reduce((a,r)=>a+r.homes,0),aff:rs.reduce((a,r)=>a+(r.affordable||0),0),people:Math.round(rs.reduce((a,r)=>a+r.homes,0)*per)}});return t}
+function newHomes(prof){
+  const nh=prof.new_homes;if(!nh)return null;const now=prof.acs[LATEST].bh,T=nhTotals(prof),per=T.per;
+  const s=section("new-homes","New homes","Finished since the survey, being built, and planned");
+  s.querySelector(".sechead").appendChild(html("p",null,dcite("The Census figures on this page average "+prof.acs_periods[LATEST]+". These are the homes finished since then, under construction, or planned, with the people they'd likely house: net homes × "+now.persons_per_household.toFixed(2)+" people per household[[m:persons_per_household]] × "+(100-now.pct_vacant).toFixed(1)+"% of homes occupied[[m:pct_vacant]], today's averages. Negative rows are buildings combining apartments into fewer, larger homes.")));
+  const fns=[];const fn=t=>{fns.push(t);return '<sup class="fn">'+String.fromCharCode(96+fns.length)+'</sup>'};
+  const tb=el("div","tablebox"),t=el("table");
+  t.innerHTML="<thead><tr><th>Project</th><th>Net homes</th><th>Affordable</th><th>Est. people</th><th>Notes</th></tr></thead>";
+  const body=el("tbody");
+  Object.entries(nh.groups).forEach(([g,label])=>{
+    const gr=el("tr","grouprow");gr.appendChild(html("td",null,"<strong>"+esc(label)+"</strong>"));gr.lastChild.colSpan=5;body.appendChild(gr);
+    nh.rows.filter(r=>r.g===g).forEach(r=>{const tr=el("tr");
+      const nm=el("td");if(r.slug){const a=el("a",null,r.name);a.href="#"+r.slug;nm.appendChild(a)}else nm.textContent=r.name;
+      if(g==="done")nm.insertAdjacentHTML("beforeend",fn("Done: "+r.note));tr.appendChild(nm);
+      tr.appendChild(html("td","num",(r.homes>0?"+":r.homes<0?"−":"")+Math.abs(r.homes).toLocaleString("en-US")+dcite(" [["+r.cite.split(",")[0]+"]]")));
+      tr.appendChild(html("td","num",r.affordable?r.affordable.toLocaleString("en-US"):r.aff_note?'<span class="muted">'+esc(r.aff_note)+"</span>":"—"));
+      const pp=Math.round(r.homes*per);tr.appendChild(el("td","num",(pp>0?"+":pp<0?"−":"")+Math.abs(pp).toLocaleString("en-US")));
+      tr.appendChild(html("td",null,g==="done"?'<span class="muted">see note</span>':dcite(esc(r.note))));body.appendChild(tr)});
+    const tt=el("tr","totalrow");tt.appendChild(el("td",null,"Subtotal"));tt.appendChild(el("td","num",(T[g].homes>=0?"+":"−")+Math.abs(T[g].homes).toLocaleString("en-US")));tt.appendChild(el("td","num",T[g].aff?T[g].aff.toLocaleString("en-US")+"+":"—"));tt.appendChild(el("td","num",(T[g].people>=0?"+":"−")+Math.abs(T[g].people).toLocaleString("en-US")));tt.appendChild(el("td"));body.appendChild(tt)});
+  t.appendChild(body);tb.appendChild(t);s.appendChild(tb);
+  const pop=now.population,a=pop+T.done.people,b=a+T.building.people,c=b+T.planned.people;
+  const sum=el("div","tiles");[["Census "+prof.acs_periods[LATEST],fv(pop,"int")+dsup(TABLE.population),"people"],["Plus finished since","~"+fv(a,"int"),(T.done.people>=0?"+":"−")+Math.abs(T.done.people)+" people"],["Plus under construction","~"+fv(b,"int"),"+"+T.building.people.toLocaleString("en-US")+" people · +"+((b/pop-1)*100).toFixed(1)+"%"],["Plus planned","~"+fv(c,"int"),"+"+((c/pop-1)*100).toFixed(1)+"% over the Census figure"]]
+    .forEach(([k,v,cc])=>{const ti=el("div","tile");ti.appendChild(el("span","k",k));ti.appendChild(html("span","v",v));ti.appendChild(el("span","c",cc));sum.appendChild(ti)});s.appendChild(sum);
+  const notes=el("div","notes");fns.forEach((x,i)=>notes.appendChild(html("p",null,"<sup>"+String.fromCharCode(97+i)+"</sup> "+dcite(esc(x)))));
+  notes.appendChild(html("p",null,dcite(esc(nh.counted.text))));
+  notes.appendChild(html("p",null,"People are estimates, not counts. Affordable subtotals count only published numbers; St. Francis and 120 Court will add more once their counts are public. List reviewed "+esc(fmtD(nh.reviewed))+"."));
+  s.appendChild(notes);return s;
+}
 async function dataPage(){
   document.title="Neighborhood data · Neighborhood Projects";
   const v=document.getElementById("view");v.textContent="";
@@ -459,15 +493,17 @@ async function dataPage(){
     ["Money and housing","Income, rent and ownership",["median_household_income_real","mean_gross_rent_real","pct_rent_burdened","pct_owner_occupied","pct_owner_homes_1m_plus","pct_poverty","housing_units","households","pct_bachelors_plus"]],
     ["Getting around","Cars and commuting",["pct_households_no_car","vehicles_available","vehicles_per_household","pct_commute_transit","pct_work_from_home","pct_commute_walk","pct_commute_drive","pct_commute_bike","pct_renter_households_no_car"]]];
   groups.forEach(([eb,title,keys])=>{const s=section("g-"+eb,eb,title);const g=el("div","multiples");keys.forEach(k=>g.appendChild(mini(prof,k)));s.appendChild(g);box.appendChild(s)});
+  const NT=nhTotals(prof);
   // what it suggests
   const ns=section("needs","Reading the numbers","What this suggests for neighborhood needs");const nl=el("div","notes");
   [ "<strong>Aging in place.</strong> The share of residents 65 and older rose from "+fv(then.pct_65_plus,"pct")+"[[m:pct_65_plus]]"+" to "+fv(now.pct_65_plus,"pct")+"[[m:pct_65_plus]]"+". That points to demand for accessible sidewalks and transit, benches, senior services and home-care access, and makes construction-related sidewalk closures more disruptive.",
     "<strong>A car-light neighborhood.</strong> "+fv(now.pct_households_no_car,"pct")+"[[m:pct_households_no_car]]"+" of households have no car (Brooklyn: "+fv(bk.pct_households_no_car,"pct")+"[[m:pct_households_no_car]]"+"), and only "+fv(now.pct_commute_drive,"pct")+"[[m:pct_commute_drive]]"+" of workers drive to work. Residents keep about "+fv(now.vehicles_available,"int")+"[[m:vehicles_available]]"+" vehicles in total, though, up from "+fv(then.vehicles_available,"int")+"[[m:vehicles_available]]"+".",
     "<strong>More people at home.</strong> Working from home went from "+fv(prof.acs["2019"].bh.pct_work_from_home,"pct")+"[[m:pct_work_from_home]]"+" to "+fv(now.pct_work_from_home,"pct")+"[[m:pct_work_from_home]]"+" after 2020, while transit commuting fell from "+fv(prof.acs["2019"].bh.pct_commute_transit,"pct")+"[[m:pct_commute_transit]]"+" to "+fv(now.pct_commute_transit,"pct")+"[[m:pct_commute_transit]]"+". Daytime noise, dust and construction hours matter to more residents than before.",
-    "<strong>Growth is arriving.</strong> Housing units rose from about "+fv(then.housing_units,"int")+"[[m:housing_units]]"+" to "+fv(now.housing_units,"int")+"[[m:housing_units]]"+". The tracked projects would add roughly 930 more homes (661 at Columbia Heights, 136 at One Montague Place, about 61 at the Bossert, 75 at 120 Court, per each project's sources), about 7% more, plus families with children: schools, parks and the Promenade will feel it.",
+    "<strong>Growth is arriving.</strong> Housing units rose from about "+fv(then.housing_units,"int")+"[[m:housing_units]]"+" to "+fv(now.housing_units,"int")+"[[m:housing_units]]"+"."+(NT?" Homes under construction would add about "+NT.building.homes.toLocaleString("en-US")+" more, net, and planned ones about "+NT.planned.homes.toLocaleString("en-US")+" (see New homes below): roughly "+(((NT.done.homes+NT.building.homes+NT.planned.homes)/now.housing_units)*100).toFixed(0)+"% more homes and "+(NT.done.people+NT.building.people+NT.planned.people).toLocaleString("en-US")+" more people, plus families with children. Schools, parks and the Promenade will feel it.":""),
     "<strong>High incomes, with a renter majority.</strong> Median household income is about "+fv(now.median_household_income,"usd")+"[[m:median_household_income]]"+", more than twice Brooklyn's, and poverty fell to "+fv(now.pct_poverty,"pct")+"[[m:pct_poverty]]"+". Still, "+fv(now.pct_renter_occupied,"pct")+"[[m:pct_renter_occupied]]"+" of homes are rented and "+fv(now.pct_rent_burdened,"pct")+"[[m:pct_rent_burdened]]"+" of renters pay 30% or more of income on rent. Average rent rose from "+fv(then.mean_gross_rent_real,"usd")+"[[m:mean_gross_rent_real]]"+" to "+fv(now.mean_gross_rent_real,"usd")+"[[m:mean_gross_rent_real]]"+" in today's dollars.",
-    "<strong>Whiter than the borough, though less than before.</strong> White non-Hispanic residents are "+fv(now.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+" of the population, down from "+fv(then.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+" (Brooklyn: "+fv(bk.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+"). The Black share is "+fv(now.pct_black_nh,"pct")+"[[m:pct_black_nh]]"+", against "+fv(bk.pct_black_nh,"pct")+"[[m:pct_black_nh]]"+" boroughwide. The affordable units at Columbia Heights (about 165) would be the area's largest new affordable housing in years."
+    "<strong>Whiter than the borough, though less than before.</strong> White non-Hispanic residents are "+fv(now.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+" of the population, down from "+fv(then.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+" (Brooklyn: "+fv(bk.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+"). The Black share is "+fv(now.pct_black_nh,"pct")+"[[m:pct_black_nh]]"+", against "+fv(bk.pct_black_nh,"pct")+"[[m:pct_black_nh]]"+" boroughwide. The affordable units planned at Columbia Heights (165) would be the area's largest new affordable housing in years; 88 Schermerhorn added 17 middle-income apartments in 2026 (see New homes below)."
   ].forEach(t=>nl.appendChild(html("p",null,dcite(t))));ns.appendChild(nl);box.appendChild(ns);
+  const nhs=newHomes(prof);if(nhs)box.appendChild(nhs);
   // table
   const ts2=section("table","All the numbers","Table");const tb=el("div","tablebox");const t=el("table");
   t.innerHTML="<thead><tr><th>Measure</th><th>Table</th>"+YRS.map(y=>"<th>"+prof.acs_periods[y]+"</th>").join("")+"<th>Brooklyn "+prof.acs_periods[LATEST]+"</th><th>NYC "+prof.acs_periods[LATEST]+"</th></tr></thead>";
