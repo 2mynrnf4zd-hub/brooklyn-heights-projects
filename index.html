@@ -161,6 +161,11 @@ tr.grouprow td{background:var(--accent-soft);padding-top:10px}
 tr.totalrow td{font-weight:700;border-top:1px solid var(--line)}
 .muted{color:var(--muted)}
 sup.fn{color:var(--accent);font-weight:700;margin-left:2px}
+.figgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.fig{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.fig img{width:100%;display:block;aspect-ratio:1/1;object-fit:cover}
+.fig h3{margin:10px 14px 4px;font-size:.95rem}
+.fig figcaption{margin:0 14px 14px;font-size:.82rem;color:var(--muted)}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tile .k{font-size:.78rem;color:var(--muted)}
 .tile .v{font-family:var(--display);font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -280,7 +285,7 @@ async function show(slug){
   const p=await r.json();SRC=p.sources||{};SAVED=p.saved||{};
   document.title=p.short_name+" · Neighborhood Projects";
   const box=el("div");box.style.cssText="display:flex;flex-direction:column;gap:40px";
-  box.append(banner(p.banner),header(p),status(p),track(p),...charts(p),...tables(p),updates(p),calendar(p),requests(p),library(p),watchlist(p),sourcesSec(p),footer(p));
+  box.append(banner(p.banner),header(p),status(p),track(p),...charts(p),...tables(p),figures(p),updates(p),calendar(p),requests(p),library(p),watchlist(p),sourcesSec(p),footer(p));
   v.appendChild(box);
   lib(p);
 }
@@ -526,6 +531,14 @@ async function dataPage(){
 }
 
 
+function figures(p){
+  if(!(p.figures||[]).length)return el("div");
+  const s=section("figures",p.figures_eyebrow||"Maps",p.figures_title||"Maps",p.figures_intro);const g=el("div","figgrid");
+  p.figures.forEach(f=>{const fig=el("figure","fig");const a=el("a");a.href="img/"+f.file;a.target="_blank";a.rel="noopener";
+    const img=el("img");img.src="img/"+f.file;img.alt=f.alt||f.title;img.loading="lazy";a.appendChild(img);fig.appendChild(a);
+    fig.appendChild(el("h3",null,f.title));fig.appendChild(html("figcaption",null,cite(esc(f.caption))));g.appendChild(fig)});
+  s.appendChild(g);return s;
+}
 function tables(p){
   return (p.tables||[]).map(tb=>{const s=section("table-"+tb.id,tb.eyebrow||"Data",tb.title,tb.intro);if(tb.private&&privTag())s.querySelector(".sechead").appendChild(privTag());const box=el("div","tablebox");const t=el("table");
     const hr=el("tr");tb.head.forEach(h=>hr.appendChild(el("th",null,h)));const th=el("thead");th.appendChild(hr);t.appendChild(th);
