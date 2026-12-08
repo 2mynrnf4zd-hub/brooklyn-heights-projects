@@ -166,6 +166,9 @@ sup.fn{color:var(--accent);font-weight:700;margin-left:2px}
 .fig img{width:100%;display:block;aspect-ratio:1/1;object-fit:cover}
 .fig h3{margin:10px 14px 4px;font-size:.95rem}
 .fig figcaption{margin:0 14px 14px;font-size:.82rem;color:var(--muted)}
+.tabfig{margin:0 0 16px;max-width:520px}
+.tabfig img{width:100%;display:block;border:1px solid var(--line);border-radius:8px}
+.tabfig figcaption{font-size:.82rem;color:var(--muted);margin-top:6px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tile .k{font-size:.78rem;color:var(--muted)}
 .tile .v{font-family:var(--display);font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
@@ -540,7 +543,7 @@ function figures(p){
   s.appendChild(g);return s;
 }
 function tables(p){
-  return (p.tables||[]).map(tb=>{const s=section("table-"+tb.id,tb.eyebrow||"Data",tb.title,tb.intro);if(tb.private&&privTag())s.querySelector(".sechead").appendChild(privTag());const box=el("div","tablebox");const t=el("table");
+  return (p.tables||[]).map(tb=>{const s=section("table-"+tb.id,tb.eyebrow||"Data",tb.title,tb.intro);if(tb.private&&privTag())s.querySelector(".sechead").appendChild(privTag());if(tb.figure){const fg=el("figure","tabfig");const ln=el("a");ln.href="img/"+tb.figure.file;ln.target="_blank";ln.rel="noopener";const im=el("img");im.src="img/"+tb.figure.file;im.alt=tb.figure.alt||tb.title;im.loading="lazy";ln.appendChild(im);fg.appendChild(ln);if(tb.figure.caption)fg.appendChild(html("figcaption",null,cite(esc(tb.figure.caption))));s.appendChild(fg)}const box=el("div","tablebox");const t=el("table");
     const hr=el("tr");tb.head.forEach(h=>hr.appendChild(el("th",null,h)));const th=el("thead");th.appendChild(hr);t.appendChild(th);
     const body=el("tbody");tb.rows.forEach(r=>{const tr=el("tr");r.forEach(c=>tr.appendChild(ct("td",null,c)));body.appendChild(tr)});t.appendChild(body);box.appendChild(t);s.appendChild(box);return s});
 }
