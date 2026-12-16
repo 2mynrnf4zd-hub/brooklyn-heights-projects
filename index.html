@@ -544,8 +544,8 @@ function projection(prof){
     svg.appendChild(mk("text",{class:"v",x:X(last[0]),y:Y(last[1])-9,"text-anchor":"middle"},fmt(last[1])));
     const end=proj[proj.length-1];
     if(projAlt){const ea=projAlt[projAlt.length-1],hiV=Math.max(end[1],ea[1]),loV=Math.min(end[1],ea[1]);
-      svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(hiV)-9,"text-anchor":"end"},fmt(loV)+"–"+fmt(hiV)+" ("+pcR(loV,hiV,last[1])+")"))}
-    else svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(end[1])-9,"text-anchor":"end"},fmt(end[1])+" ("+pc(end[1],last[1])+")"));
+      svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(hiV)-9,"text-anchor":"end"},fmt(loV)+"–"+fmt(hiV)))}
+    else svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(end[1])-9,"text-anchor":"end"},fmt(end[1])));
     const firstUp=hist.length>1&&hist[1][1]<hist[0][1];  // put the first label on the open side of the line
     svg.appendChild(mk("text",{x:X(hist[0][0]),y:Y(hist[0][1])+(firstUp?-9:16),"text-anchor":"start"},fmt(hist[0][1])));
     card.appendChild(svg);
