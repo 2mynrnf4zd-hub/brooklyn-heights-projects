@@ -493,7 +493,7 @@ function newHomes(prof){
     const tt=el("tr","totalrow");tt.appendChild(el("td",null,"Subtotal"));tt.appendChild(el("td","num",(T[g].homes>=0?"+":"−")+Math.abs(T[g].homes).toLocaleString("en-US")));tt.appendChild(el("td","num",T[g].aff?T[g].aff.toLocaleString("en-US")+"+":"—"));tt.appendChild(el("td","num",(T[g].people>=0?"+":"−")+Math.abs(T[g].people).toLocaleString("en-US")));tt.appendChild(el("td"));body.appendChild(tt)});
   t.appendChild(body);tb.appendChild(t);s.appendChild(tb);
   const pop=now.population,a=pop+T.done.people,b=a+T.building.people,c=b+T.planned.people;
-  const sum=el("div","tiles");[["Census "+prof.acs_periods[LATEST],fv(pop,"int")+dsup(TABLE.population),"people"],["Plus finished since","~"+fv(a,"int"),(T.done.people>=0?"+":"−")+Math.abs(T.done.people)+" people"],["Plus under construction","~"+fv(b,"int"),"+"+T.building.people.toLocaleString("en-US")+" people · +"+((b/pop-1)*100).toFixed(1)+"%"],["Plus planned","~"+fv(c,"int"),"+"+((c/pop-1)*100).toFixed(1)+"% over the Census figure"]]
+  const sum=el("div","tiles");[["Census "+prof.acs_periods[LATEST],fv(pop,"int")+dsup(TABLE.population),"people"],["Plus finished since",fv(a,"int"),(T.done.people>=0?"+":"−")+Math.abs(T.done.people)+" people · "+(T.done.people>=0?"+":"−")+Math.abs(100*T.done.people/pop).toFixed(1)+"%"],["Plus under construction",fv(b,"int"),"+"+T.building.people.toLocaleString("en-US")+" people · +"+((b/pop-1)*100).toFixed(1)+"%"],["Plus planned",fv(c,"int"),"+"+((c/pop-1)*100).toFixed(1)+"% over the Census figure"]]
     .forEach(([k,v,cc])=>{const ti=el("div","tile");ti.appendChild(el("span","k",k));ti.appendChild(html("span","v",v));ti.appendChild(el("span","c",cc));sum.appendChild(ti)});s.appendChild(sum);
   const notes=el("div","notes");fns.forEach((x,i)=>notes.appendChild(html("p",null,"<sup>"+String.fromCharCode(97+i)+"</sup> "+dcite(esc(x)))));
   notes.appendChild(html("p",null,dcite(esc(nh.counted.text))));
@@ -503,6 +503,9 @@ function newHomes(prof){
 // Projected change from the new-homes list: residents = net homes × people per household × occupied share (today's
 // survey); school-age children and cars scale with today's ratios. History is the Census 5-year survey.
 function projection(prof){
+  const pcN=(v,base)=>100*(v/base-1),pcS=p=>{const a=Math.abs(p);return a<1?a.toFixed(1):String(Math.round(a))};
+  const pc=(v,base)=>{const p=pcN(v,base);return (p>=0?"+":"−")+pcS(p)+"%"};
+  const pcR=(x,y,base)=>{const lo=pcN(Math.min(x,y),base),hi=pcN(Math.max(x,y),base);return pcS(lo)===pcS(hi)?pc(lo/100*base+base,base):(lo>=0?"+":"−")+pcS(lo)+"–"+pcS(hi)+"%"};
   const nh=prof.new_homes;if(!nh)return null;
   const T=nhTotals(prof),now=prof.acs[LATEST].bh,occ=1-now.pct_vacant/100,per=T.per;
   const stages=[["done","Finished since the survey",2026],["building","+ under construction",2029],["planned","+ planned",2032]];
@@ -533,16 +536,16 @@ function projection(prof){
       const top=[[last[0],last[1]],...proj],bot=[[last[0],last[1]],...projAlt];
       svg.appendChild(mk("path",{d:"M"+top.map(p=>X(p[0])+","+Y(p[1])).join("L")+"L"+bot.slice().reverse().map(p=>X(p[0])+","+Y(p[1])).join("L")+"Z",style:"fill:var(--chart-1);opacity:.16"}));
       svg.appendChild(mk("path",{class:"proj",d:"M"+bot.map(p=>X(p[0])+","+Y(p[1])).join("L")}));
-      projAlt.forEach(p=>{svg.appendChild(mk("circle",{class:"pdot",cx:X(p[0]),cy:Y(p[1]),r:3.5}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+", no new residents 65+: ~"+Math.round(p[1]).toLocaleString("en-US")+" ("+(p[3]>=0?"+":"−")+Math.abs(Math.round(p[3])).toLocaleString("en-US")+")"));svg.appendChild(h)})}
+      projAlt.forEach(p=>{svg.appendChild(mk("circle",{class:"pdot",cx:X(p[0]),cy:Y(p[1]),r:3.5}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+", no new residents 65+: "+Math.round(p[1]).toLocaleString("en-US")+" ("+(p[3]>=0?"+":"−")+Math.abs(Math.round(p[3])).toLocaleString("en-US")+", "+pc(p[1],last[1])+")"));svg.appendChild(h)})}
     svg.appendChild(mk("path",{class:"proj",d:"M"+[[last[0],last[1]],...proj].map(p=>X(p[0])+","+Y(p[1])).join("L")}));
     svg.appendChild(mk("path",{class:"hist",d:"M"+hist.map(p=>X(p[0])+","+Y(p[1])).join("L")}));
     hist.forEach(p=>{svg.appendChild(mk("circle",{class:"dot",cx:X(p[0]),cy:Y(p[1]),r:4}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+" survey: "+Math.round(p[1]).toLocaleString("en-US")));svg.appendChild(h)});
-    proj.forEach(p=>{svg.appendChild(mk("circle",{class:"pdot",cx:X(p[0]),cy:Y(p[1]),r:4}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+": ~"+Math.round(p[1]).toLocaleString("en-US")+" ("+(p[3]>=0?"+":"−")+Math.abs(Math.round(p[3])).toLocaleString("en-US")+")"));svg.appendChild(h)});
+    proj.forEach(p=>{svg.appendChild(mk("circle",{class:"pdot",cx:X(p[0]),cy:Y(p[1]),r:4}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+": "+Math.round(p[1]).toLocaleString("en-US")+" ("+(p[3]>=0?"+":"−")+Math.abs(Math.round(p[3])).toLocaleString("en-US")+", "+pc(p[1],last[1])+" from the "+prof.acs_periods[LATEST]+" survey)"));svg.appendChild(h)});
     svg.appendChild(mk("text",{class:"v",x:X(last[0]),y:Y(last[1])-9,"text-anchor":"middle"},fmt(last[1])));
     const end=proj[proj.length-1];
     if(projAlt){const ea=projAlt[projAlt.length-1],hiV=Math.max(end[1],ea[1]),loV=Math.min(end[1],ea[1]);
-      svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(hiV)-9,"text-anchor":"end"},"~"+fmt(loV)+"–"+fmt(hiV)))}
-    else svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(end[1])-9,"text-anchor":"end"},"~"+fmt(end[1])));
+      svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(hiV)-9,"text-anchor":"end"},fmt(loV)+"–"+fmt(hiV)+" ("+pcR(loV,hiV,last[1])+")"))}
+    else svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(end[1])-9,"text-anchor":"end"},fmt(end[1])+" ("+pc(end[1],last[1])+")"));
     const firstUp=hist.length>1&&hist[1][1]<hist[0][1];  // put the first label on the open side of the line
     svg.appendChild(mk("text",{x:X(hist[0][0]),y:Y(hist[0][1])+(firstUp?-9:16),"text-anchor":"start"},fmt(hist[0][1])));
     card.appendChild(svg);
@@ -554,7 +557,7 @@ function projection(prof){
   // table view of the same numbers
   const tb=el("div","tablebox");tb.style.marginTop="14px";const t=el("table");
   t.innerHTML="<thead><tr><th>Measure</th><th>"+esc(prof.acs_periods[LATEST])+" survey</th>"+steps.map(st=>"<th>"+esc(st.label)+"</th>").join("")+"</tr></thead>";
-  const body=el("tbody");series.forEach(S=>{const tr=el("tr");tr.appendChild(el("td",null,S.t));tr.appendChild(html("td","num",Math.round(S.base).toLocaleString("en-US")+dsup(TABLE[S.k])));steps.forEach(st=>{const a=S.add(st),b=S.alt?S.alt(st):a,r=(x,y)=>{const lo=Math.min(x,y),hi=Math.max(x,y);return Math.round(lo)===Math.round(hi)?Math.round(lo).toLocaleString("en-US"):Math.round(lo).toLocaleString("en-US")+"–"+Math.round(hi).toLocaleString("en-US")};tr.appendChild(el("td","num","~"+r(S.base+a,S.base+b)+" (+"+r(a,b)+")"))});body.appendChild(tr)});
+  const body=el("tbody");series.forEach(S=>{const tr=el("tr");tr.appendChild(el("td",null,S.t));tr.appendChild(html("td","num",Math.round(S.base).toLocaleString("en-US")+dsup(TABLE[S.k])));steps.forEach(st=>{const a=S.add(st),b=S.alt?S.alt(st):a,r=(x,y)=>{const lo=Math.min(x,y),hi=Math.max(x,y);return Math.round(lo)===Math.round(hi)?Math.round(lo).toLocaleString("en-US"):Math.round(lo).toLocaleString("en-US")+"–"+Math.round(hi).toLocaleString("en-US")};tr.appendChild(el("td","num",r(S.base+a,S.base+b)+" (+"+r(a,b)+"; "+pcR(S.base+a,S.base+b,S.base)+")"))});body.appendChild(tr)});
   t.appendChild(body);tb.appendChild(t);sec.appendChild(tb);
   sec.appendChild(html("p","syncline",dcite("Ranges run from today's ratios to a no-new-residents-65+ assumption: excluding seniors raises the expected number of children (younger households) and slightly lowers cars (under-65 households here are a bit less likely to have one). Population uses today's average household size for both. Estimates, not forecasts: new buildings may house more or fewer children and cars than today's averages (large-family condos vs. small rentals), and planned projects may change or not be built.")));
   return sec;
