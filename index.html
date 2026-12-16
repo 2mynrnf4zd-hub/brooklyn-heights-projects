@@ -288,9 +288,9 @@ async function boot(){
   const tabs=document.getElementById("tabs");tabs.textContent="";
   PROJECTS=list;
   const ov=el("a","tab");ov.href="#overview";ov.dataset.slug="overview";ov.appendChild(el("span",null,"Overview"));ov.appendChild(el("small",null,list.length+" projects"));tabs.appendChild(ov);
-  list.forEach(p=>{const a=el("a","tab");a.href="#"+p.slug;a.dataset.slug=p.slug;a.appendChild(el("span",null,p.short_name));a.appendChild(el("small",null,strip(p.status?p.status.pill:p.kind)));tabs.appendChild(a)});
-  const dt=el("a","tab");dt.href="#data";dt.dataset.slug="data";dt.appendChild(el("span",null,"Neighborhood data"));dt.appendChild(el("small",null,"Census data"));tabs.appendChild(dt);
   const ot=el("a","tab");ot.href="#outlook";ot.dataset.slug="outlook";ot.appendChild(el("span",null,"Growth outlook"));ot.appendChild(el("small",null,"Projected people, kids, cars"));tabs.appendChild(ot);
+  const dt=el("a","tab");dt.href="#data";dt.dataset.slug="data";dt.appendChild(el("span",null,"Neighborhood data"));dt.appendChild(el("small",null,"Census data"));tabs.appendChild(dt);
+  list.forEach(p=>{const a=el("a","tab");a.href="#"+p.slug;a.dataset.slug=p.slug;a.appendChild(el("span",null,p.short_name));a.appendChild(el("small",null,strip(p.status?p.status.pill:p.kind)));tabs.appendChild(a)});
   const want=location.hash.slice(1);
   show(list.some(p=>p.slug===want)||want==="data"||want==="outlook"?want:"overview");
 }
