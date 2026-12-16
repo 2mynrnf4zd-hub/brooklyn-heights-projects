@@ -418,7 +418,7 @@ function sourcesSec(p){
 
 let YRS=["2010","2015","2019","2024"],LATEST="2024";
 const BH_GEOS=["000100","000301","000501","000502","000700","000900"].map(t=>"1400000US36047"+t).join(",");
-const TABLE={population:"B01003",school_age:"B01001",pct_under_18:"B01001",pct_65_plus:"B01001",pct_households_with_children:"B11005",persons_per_household:"B11001",
+const TABLE={population:"B01003",school_age:"B01001",pop_65_plus:"B01001",pct_households_with_car_u65:"B25045",cars_per_car_household:"B25044",pct_under_18:"B01001",pct_65_plus:"B01001",pct_households_with_children:"B11005",persons_per_household:"B11001",
  pct_foreign_born:"B05002",pct_white_nh:"B03002",pct_black_nh:"B03002",pct_asian_nh:"B03002",pct_hispanic:"B03002",pct_other_multi:"B03002",
  median_household_income:"B19001",median_household_income_real:"B19001",mean_household_income_real:"B19025",pct_poverty:"B17001",pct_bachelors_plus:"B15003",
  households:"B11001",housing_units:"B25001",pct_vacant:"B25002",pct_owner_occupied:"B25003",pct_renter_occupied:"B25003",pct_owner_homes_1m_plus:"B25075",
@@ -427,7 +427,7 @@ const TABLE={population:"B01003",school_age:"B01001",pct_under_18:"B01001",pct_6
 const TNAME={B01003:"Total population",B01001:"Sex by age",B11005:"Households by presence of people under 18",B11001:"Household type",B05002:"Place of birth by nativity",
  B03002:"Hispanic or Latino origin by race",B19001:"Household income in the past 12 months",B19025:"Aggregate household income",B17001:"Poverty status in the past 12 months",
  B15003:"Educational attainment (B15002 for 2006–10)",B25001:"Housing units",B25002:"Occupancy status",B25003:"Tenure",B25075:"Value (owner-occupied units)",
- B25065:"Aggregate gross rent (with B25063, units paying cash rent)",B25070:"Gross rent as a percentage of household income",B25044:"Tenure by vehicles available",B08301:"Means of transportation to work"};
+ B25065:"Aggregate gross rent (with B25063, units paying cash rent)",B25070:"Gross rent as a percentage of household income",B25044:"Tenure by vehicles available",B08301:"Means of transportation to work",B25045:"Tenure by vehicles available by age of householder"};
 let DSRC=[];
 function tableUrl(t,y){if(t==="B15003"&&y==="2010")t="B15002";return "https://data.census.gov/table/ACSDT5Y"+y+"."+t+"?g="+BH_GEOS}
 function dsup(t){let n=DSRC.indexOf(t);if(n<0){DSRC.push(t);n=DSRC.length-1}return '<sup class="cite"><a href="'+esc(tableUrl(t,LATEST))+'" target="_blank" rel="noopener" title="Census ACS table '+t+': '+esc(TNAME[t]||"")+'">'+(n+1)+'</a></sup>'}
@@ -510,42 +510,53 @@ function projection(prof){
   const mid=y=>(+y)-2;const yrs=YRS.slice();
   const series=[
    {k:"population",t:"Population",sub:"Residents",base:now.population,add:s=>s.people},
-   {k:"school_age",t:"School-age children",sub:"Ages 5–17 · survey estimates swing",base:now.school_age,add:s=>s.people*(now.school_age/now.population)},
+   {k:"school_age",t:"School-age children",sub:"Ages 5–17 · survey estimates swing",base:now.school_age,add:s=>s.people*(now.school_age/now.population),alt:s=>s.people*(now.school_age/(now.population-now.pop_65_plus))},
    {k:"households",t:"Households",sub:"Occupied homes",base:now.households,add:s=>s.hh},
-   {k:"vehicles_available",t:"Cars kept by residents",sub:"Vehicles available to households",base:now.vehicles_available,add:s=>s.hh*now.vehicles_per_household}];
+   {k:"vehicles_available",t:"Cars kept by residents",sub:"Vehicles available to households",base:now.vehicles_available,add:s=>s.hh*now.vehicles_per_household,alt:s=>s.hh*(now.pct_households_with_car_u65/100)*now.cars_per_car_household}];
   const sec=section("projection","Projection","How new construction would change the neighborhood");
-  sec.querySelector(".sechead").appendChild(html("p",null,dcite("Census history through "+prof.acs_periods[LATEST]+" (solid), then the homes on the New homes list (dashed): finished since the survey, plus those under construction, plus those planned. Each step adds net new homes × "+now.persons_per_household.toFixed(2)+" people per household[[m:persons_per_household]] × "+(100*occ).toFixed(1)+"% occupied[[m:pct_vacant]]; school-age children and cars grow at today's ratios ("+(100*now.school_age/now.population).toFixed(1)+"% of residents aged 5–17[[m:school_age]], "+now.vehicles_per_household.toFixed(2)+" cars per household[[m:vehicles_per_household]]). Step timing is approximate: under construction ≈ 2029, One Montague's posted completion[[omp_sixsqft]]; planned projects have no firm dates.")));
-  const key=el("div","projkey");key.innerHTML='<span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" class="hist" style="stroke:var(--chart-1);stroke-width:2"/></svg>Census survey (5-year average)</span><span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" style="stroke:var(--chart-1);stroke-width:2;stroke-dasharray:5 4"/></svg>Projected from the New homes list</span>';sec.appendChild(key);
+  sec.querySelector(".sechead").appendChild(html("p",null,dcite("Census history through "+prof.acs_periods[LATEST]+" (solid), then the homes on the New homes list (dashed): finished since the survey, plus those under construction, plus those planned. Each step adds net new homes × "+now.persons_per_household.toFixed(2)+" people per household[[m:persons_per_household]] × "+(100*occ).toFixed(1)+"% occupied[[m:pct_vacant]]; school-age children and cars are a range: at today's ratios ("+(100*now.school_age/now.population).toFixed(1)+"% of residents aged 5–17[[m:school_age]], "+now.vehicles_per_household.toFixed(2)+" cars per household[[m:vehicles_per_household]]), and assuming the new households include no one 65 or older ("+(100*now.school_age/(now.population-now.pop_65_plus)).toFixed(1)+"% of residents under 65 are aged 5–17[[m:pop_65_plus]]; "+now.pct_households_with_car_u65.toFixed(1)+"% of under-65 households have a car[[m:pct_households_with_car_u65]] × "+now.cars_per_car_household.toFixed(2)+" cars per car-owning household[[m:cars_per_car_household]] = "+(now.pct_households_with_car_u65/100*now.cars_per_car_household).toFixed(2)+" per household). The Census reports only car or no car by age, so car-owning households of any age are assumed to have the same number of cars. Step timing is approximate: under construction ≈ 2029, One Montague's posted completion[[omp_sixsqft]]; planned projects have no firm dates.")));
+  const key=el("div","projkey");key.innerHTML='<span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" class="hist" style="stroke:var(--chart-1);stroke-width:2"/></svg>Census survey (5-year average)</span><span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" style="stroke:var(--chart-1);stroke-width:2;stroke-dasharray:5 4"/></svg>Projected from the New homes list</span><span><svg width="26" height="10"><rect x="1" y="1" width="24" height="8" style="fill:var(--chart-1);opacity:.18"/></svg>Range: today\'s ratios ↔ no new residents 65+</span>';sec.appendChild(key);
   const grid=el("div","projgrid");const ns="http://www.w3.org/2000/svg";const mk=(t,a,txt)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
   const fmt=v=>v>=10000?(v/1000).toFixed(1)+"K":Math.round(v).toLocaleString("en-US");
   series.forEach(S=>{
     const hist=yrs.map(y=>[mid(y),prof.acs[y].bh[S.k],prof.acs_periods[y]]).filter(p=>p[1]!=null);
     const proj=steps.map(st=>[st.x,S.base+S.add(st),st.label,S.add(st)]);
-    const all=hist.map(p=>p[1]).concat(proj.map(p=>p[1]));let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*0.18||hi*0.1;lo=Math.max(0,lo-pad);hi=hi+pad;
+    const all=hist.map(p=>p[1]).concat(proj.map(p=>p[1])).concat(S.alt?steps.map(st=>S.base+S.alt(st)):[]);let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*0.18||hi*0.1;lo=Math.max(0,lo-pad);hi=hi+pad;
     const W=300,H=170,pl=8,pr=8,pt=22,pb=22,x0=2006,x1=2033;const X=x=>pl+(x-x0)/(x1-x0)*(W-pl-pr),Y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
     const card=el("div","projcard");card.appendChild(el("h3",null,S.t));card.appendChild(el("div","sub",S.sub));
     const svg=mk("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":S.t+": "+hist.map(p=>p[2]+" "+fmt(p[1])).join(", ")+"; projected "+proj.map(p=>p[2]+" "+fmt(p[1])).join(", ")});
     [2010,2020,2030].forEach(t=>{svg.appendChild(mk("line",{class:"grid",x1:X(t),x2:X(t),y1:pt-6,y2:H-pb}));svg.appendChild(mk("text",{x:X(t),y:H-6,"text-anchor":"middle"},String(t)))});
     svg.appendChild(mk("line",{class:"grid",x1:pl,x2:W-pr,y1:H-pb,y2:H-pb}));
     const last=hist[hist.length-1];
+    let projAlt=null;
+    if(S.alt){projAlt=steps.map(st=>[st.x,S.base+S.alt(st),st.label,S.alt(st)]);
+      const top=[[last[0],last[1]],...proj],bot=[[last[0],last[1]],...projAlt];
+      svg.appendChild(mk("path",{d:"M"+top.map(p=>X(p[0])+","+Y(p[1])).join("L")+"L"+bot.slice().reverse().map(p=>X(p[0])+","+Y(p[1])).join("L")+"Z",style:"fill:var(--chart-1);opacity:.16"}));
+      svg.appendChild(mk("path",{class:"proj",d:"M"+bot.map(p=>X(p[0])+","+Y(p[1])).join("L")}));
+      projAlt.forEach(p=>{svg.appendChild(mk("circle",{class:"pdot",cx:X(p[0]),cy:Y(p[1]),r:3.5}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+", no new residents 65+: ~"+Math.round(p[1]).toLocaleString("en-US")+" ("+(p[3]>=0?"+":"−")+Math.abs(Math.round(p[3])).toLocaleString("en-US")+")"));svg.appendChild(h)})}
     svg.appendChild(mk("path",{class:"proj",d:"M"+[[last[0],last[1]],...proj].map(p=>X(p[0])+","+Y(p[1])).join("L")}));
     svg.appendChild(mk("path",{class:"hist",d:"M"+hist.map(p=>X(p[0])+","+Y(p[1])).join("L")}));
     hist.forEach(p=>{svg.appendChild(mk("circle",{class:"dot",cx:X(p[0]),cy:Y(p[1]),r:4}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+" survey: "+Math.round(p[1]).toLocaleString("en-US")));svg.appendChild(h)});
     proj.forEach(p=>{svg.appendChild(mk("circle",{class:"pdot",cx:X(p[0]),cy:Y(p[1]),r:4}));const h=mk("circle",{class:"hit",cx:X(p[0]),cy:Y(p[1]),r:12});h.appendChild(mk("title",{},p[2]+": ~"+Math.round(p[1]).toLocaleString("en-US")+" ("+(p[3]>=0?"+":"−")+Math.abs(Math.round(p[3])).toLocaleString("en-US")+")"));svg.appendChild(h)});
     svg.appendChild(mk("text",{class:"v",x:X(last[0]),y:Y(last[1])-9,"text-anchor":"middle"},fmt(last[1])));
-    const end=proj[proj.length-1];svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(end[1])-9,"text-anchor":"end"},"~"+fmt(end[1])));
+    const end=proj[proj.length-1];
+    if(projAlt){const ea=projAlt[projAlt.length-1],hiV=Math.max(end[1],ea[1]),loV=Math.min(end[1],ea[1]);
+      svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(hiV)-9,"text-anchor":"end"},"~"+fmt(loV)+"–"+fmt(hiV)))}
+    else svg.appendChild(mk("text",{class:"v",x:X(end[0]),y:Y(end[1])-9,"text-anchor":"end"},"~"+fmt(end[1])));
     const firstUp=hist.length>1&&hist[1][1]<hist[0][1];  // put the first label on the open side of the line
     svg.appendChild(mk("text",{x:X(hist[0][0]),y:Y(hist[0][1])+(firstUp?-9:16),"text-anchor":"start"},fmt(hist[0][1])));
     card.appendChild(svg);
-    const pctAll=100*(end[1]/last[1]-1),addAll=Math.round(end[3]);card.appendChild(html("div","sub",esc((addAll>=0?"+":"−")+Math.abs(addAll).toLocaleString("en-US")+" ("+(pctAll>=0?"+":"")+pctAll.toFixed(0)+"%) if everything on the list is built")+dsup(TABLE[S.k])));
+    const rng=(a,b)=>{const lo=Math.min(a,b),hi=Math.max(a,b);return Math.round(lo)===Math.round(hi)?Math.round(lo).toLocaleString("en-US"):Math.round(lo).toLocaleString("en-US")+"–"+Math.round(hi).toLocaleString("en-US")};
+    const addA=end[3],addB=projAlt?projAlt[projAlt.length-1][3]:end[3],pA=100*addA/last[1],pB=100*addB/last[1];
+    card.appendChild(html("div","sub",esc("+"+rng(addA,addB)+" (+"+(Math.round(pA)===Math.round(pB)?Math.round(pA):Math.round(Math.min(pA,pB))+"–"+Math.round(Math.max(pA,pB)))+"%) if everything on the list is built")+dsup(TABLE[S.k])));
     grid.appendChild(card)});
   sec.appendChild(grid);
   // table view of the same numbers
   const tb=el("div","tablebox");tb.style.marginTop="14px";const t=el("table");
   t.innerHTML="<thead><tr><th>Measure</th><th>"+esc(prof.acs_periods[LATEST])+" survey</th>"+steps.map(st=>"<th>"+esc(st.label)+"</th>").join("")+"</tr></thead>";
-  const body=el("tbody");series.forEach(S=>{const tr=el("tr");tr.appendChild(el("td",null,S.t));tr.appendChild(html("td","num",Math.round(S.base).toLocaleString("en-US")+dsup(TABLE[S.k])));steps.forEach(st=>tr.appendChild(el("td","num","~"+Math.round(S.base+S.add(st)).toLocaleString("en-US")+" (+"+Math.round(S.add(st)).toLocaleString("en-US")+")")));body.appendChild(tr)});
+  const body=el("tbody");series.forEach(S=>{const tr=el("tr");tr.appendChild(el("td",null,S.t));tr.appendChild(html("td","num",Math.round(S.base).toLocaleString("en-US")+dsup(TABLE[S.k])));steps.forEach(st=>{const a=S.add(st),b=S.alt?S.alt(st):a,r=(x,y)=>{const lo=Math.min(x,y),hi=Math.max(x,y);return Math.round(lo)===Math.round(hi)?Math.round(lo).toLocaleString("en-US"):Math.round(lo).toLocaleString("en-US")+"–"+Math.round(hi).toLocaleString("en-US")};tr.appendChild(el("td","num","~"+r(S.base+a,S.base+b)+" (+"+r(a,b)+")"))});body.appendChild(tr)});
   t.appendChild(body);tb.appendChild(t);sec.appendChild(tb);
-  sec.appendChild(html("p","syncline",dcite("All four grow by the same percentage because children and cars are scaled at today's per-resident and per-household ratios; the absolute numbers are what differ. Estimates, not forecasts: new buildings may house more or fewer children and cars than today's averages (large-family condos vs. small rentals), and planned projects may change or not be built.")));
+  sec.appendChild(html("p","syncline",dcite("Ranges run from today's ratios to a no-new-residents-65+ assumption: excluding seniors raises the expected number of children (younger households) and slightly lowers cars (under-65 households here are a bit less likely to have one). Population uses today's average household size for both. Estimates, not forecasts: new buildings may house more or fewer children and cars than today's averages (large-family condos vs. small rentals), and planned projects may change or not be built.")));
   return sec;
 }
 function profileSourcesSec(prof){
