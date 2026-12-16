@@ -290,8 +290,9 @@ async function boot(){
   const ov=el("a","tab");ov.href="#overview";ov.dataset.slug="overview";ov.appendChild(el("span",null,"Overview"));ov.appendChild(el("small",null,list.length+" projects"));tabs.appendChild(ov);
   list.forEach(p=>{const a=el("a","tab");a.href="#"+p.slug;a.dataset.slug=p.slug;a.appendChild(el("span",null,p.short_name));a.appendChild(el("small",null,strip(p.status?p.status.pill:p.kind)));tabs.appendChild(a)});
   const dt=el("a","tab");dt.href="#data";dt.dataset.slug="data";dt.appendChild(el("span",null,"Neighborhood data"));dt.appendChild(el("small",null,"Census data"));tabs.appendChild(dt);
+  const ot=el("a","tab");ot.href="#outlook";ot.dataset.slug="outlook";ot.appendChild(el("span",null,"Growth outlook"));ot.appendChild(el("small",null,"Projected people, kids, cars"));tabs.appendChild(ot);
   const want=location.hash.slice(1);
-  show(list.some(p=>p.slug===want)||want==="data"?want:"overview");
+  show(list.some(p=>p.slug===want)||want==="data"||want==="outlook"?want:"overview");
 }
 window.addEventListener("hashchange",()=>{const s=location.hash.slice(1);if(s&&s!==current)show(s)});
 
@@ -300,6 +301,7 @@ async function show(slug){
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-current",t.dataset.slug===slug?"page":"false"));
   if(slug==="overview")return overview();
   if(slug==="data")return dataPage();
+  if(slug==="outlook")return outlookPage();
   const r=await fetch(api("api/projects/"+encodeURIComponent(slug)));
   const v=document.getElementById("view");v.textContent="";
   if(!r.ok){v.appendChild(el("p","loading","That project isn't here. Pick one above."));return}
@@ -546,6 +548,32 @@ function projection(prof){
   sec.appendChild(html("p","syncline",dcite("All four grow by the same percentage because children and cars are scaled at today's per-resident and per-household ratios; the absolute numbers are what differ. Estimates, not forecasts: new buildings may house more or fewer children and cars than today's averages (large-family condos vs. small rentals), and planned projects may change or not be built.")));
   return sec;
 }
+function profileSourcesSec(prof){
+  const ss=section("sources","Sources","Where every number comes from","Each small number links to its source. The Census responses behind every chart are kept (saved data), so the figures can be rebuilt even if the Census site changes.");
+  const ol=el("ol","srclist");DSRC.forEach(t=>{const li=el("li");
+    if(t.startsWith("src:")){const id=t.slice(4),x=prof.sources[id];li.appendChild(link(x.title,x.url));li.appendChild(el("span","m"," — "+x.publisher));const ln=el("div","sv");if(x.raw)ln.appendChild(link("Saved data",api("api/profile/raw/"+x.raw)));li.appendChild(ln)}
+    else{li.appendChild(document.createTextNode("Census Bureau, American Community Survey 5-year estimates, table "+t+": "+(TNAME[t]||"")+". "));YRS.forEach((y,i)=>{li.appendChild(link(prof.acs_periods[y],tableUrl(t,y)));li.appendChild(document.createTextNode(i<YRS.length-1?", ":""))});
+      const ln=el("div","sv");ln.appendChild(link("Saved data (all years; Brooklyn Heights tracts, Brooklyn, NYC)",api("api/profile/raw/"+t)));li.appendChild(ln)}
+    ol.appendChild(li)});
+  ss.appendChild(ol);return ss;
+}
+async function loadProfile(v){
+  const r=await fetch(api("api/profile"));if(!r.ok){v.appendChild(el("p","loading","The data hasn't been built yet."));return null}
+  DSRC=[];const prof=await r.json();window.PROF_SRC=prof.sources||{};YRS=Object.keys(prof.acs_periods);LATEST=prof.latest||YRS[YRS.length-1];return prof;
+}
+async function outlookPage(){
+  document.title="Growth outlook · Neighborhood Projects";
+  const v=document.getElementById("view");v.textContent="";
+  const prof=await loadProfile(v);if(!prof)return;
+  const box=el("div");box.style.cssText="display:flex;flex-direction:column;gap:40px";
+  const h=el("header");h.appendChild(el("span","eyebrow","Census history and the new-homes pipeline"));h.appendChild(el("h1",null,"Growth outlook"));
+  h.appendChild(el("p",null,"How Brooklyn Heights would change if the homes being built and planned here are finished: residents, school-age children, households and cars, against the Census record since 2006–10. Brooklyn Heights is the city's neighborhood area BK0201, the same six census tracts as the Neighborhood data tab."));
+  box.appendChild(h);
+  const pj=projection(prof);if(pj)box.appendChild(pj);
+  const nhs=newHomes(prof);if(nhs)box.appendChild(nhs);
+  box.appendChild(profileSourcesSec(prof));
+  v.appendChild(box);
+}
 async function dataPage(){
   document.title="Neighborhood data · Neighborhood Projects";
   const v=document.getElementById("view");v.textContent="";
@@ -577,8 +605,7 @@ async function dataPage(){
     "<strong>High incomes, with a renter majority.</strong> Median household income is about "+fv(now.median_household_income,"usd")+"[[m:median_household_income]]"+", more than twice Brooklyn's, and poverty fell to "+fv(now.pct_poverty,"pct")+"[[m:pct_poverty]]"+". Still, "+fv(now.pct_renter_occupied,"pct")+"[[m:pct_renter_occupied]]"+" of homes are rented and "+fv(now.pct_rent_burdened,"pct")+"[[m:pct_rent_burdened]]"+" of renters pay 30% or more of income on rent. Average rent rose from "+fv(then.mean_gross_rent_real,"usd")+"[[m:mean_gross_rent_real]]"+" to "+fv(now.mean_gross_rent_real,"usd")+"[[m:mean_gross_rent_real]]"+" in today's dollars.",
     "<strong>Whiter than the borough, though less than before.</strong> White non-Hispanic residents are "+fv(now.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+" of the population, down from "+fv(then.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+" (Brooklyn: "+fv(bk.pct_white_nh,"pct")+"[[m:pct_white_nh]]"+"). The Black share is "+fv(now.pct_black_nh,"pct")+"[[m:pct_black_nh]]"+", against "+fv(bk.pct_black_nh,"pct")+"[[m:pct_black_nh]]"+" boroughwide. The affordable units planned at Columbia Heights (165) would be the area's largest new affordable housing in years; 88 Schermerhorn added 17 middle-income apartments in 2026 (see New homes below)."
   ].forEach(t=>nl.appendChild(html("p",null,dcite(t))));ns.appendChild(nl);box.appendChild(ns);
-  const nhs=newHomes(prof);if(nhs)box.appendChild(nhs);
-  const pj=projection(prof);if(pj)box.appendChild(pj);
+  const nhs=newHomes(prof);if(nhs){const ptr=html("p","syncline",'Projected population, school-age children, households and cars from these homes: see <a href="#outlook">Growth outlook</a>.');nhs.appendChild(ptr);box.appendChild(nhs)}
   // table
   const ts2=section("table","All the numbers","Table");const tb=el("div","tablebox");const t=el("table");
   t.innerHTML="<thead><tr><th>Measure</th><th>Table</th>"+YRS.map(y=>"<th>"+prof.acs_periods[y]+"</th>").join("")+"<th>Brooklyn "+prof.acs_periods[LATEST]+"</th><th>NYC "+prof.acs_periods[LATEST]+"</th></tr></thead>";
@@ -590,13 +617,7 @@ async function dataPage(){
    "ACS figures are 5-year survey estimates with margins of error that can be several points for an area this size; treat small changes as noise. Medians for the six tracts are estimated from income brackets. Dollar amounts in charts are adjusted to "+(prof.dollars_year||LATEST)+" dollars with the CPI-U. Rent is the average gross rent (rent plus utilities) for units paying cash rent."+((prof.cpi_notes||[]).length?" "+prof.cpi_notes.join(" "):""),
    "Area: "+prof.area+". Built "+fmtD(prof.built)+" by scripts/build_profile.py from data.census.gov and data.ny.gov."
   ].forEach(x=>f.appendChild(html("p",null,dcite(esc(x)))));
-  const ss=section("sources","Sources","Where every number comes from","Each small number links to its source. The Census responses behind every chart are kept (saved data), so the figures can be rebuilt even if the Census site changes.");
-  const ol=el("ol","srclist");DSRC.forEach(t=>{const li=el("li");
-    if(t.startsWith("src:")){const id=t.slice(4),x=prof.sources[id];li.appendChild(link(x.title,x.url));li.appendChild(el("span","m"," — "+x.publisher));const ln=el("div","sv");if(x.raw)ln.appendChild(link("Saved data",api("api/profile/raw/"+x.raw)));li.appendChild(ln)}
-    else{li.appendChild(document.createTextNode("Census Bureau, American Community Survey 5-year estimates, table "+t+": "+(TNAME[t]||"")+". "));YRS.forEach((y,i)=>{li.appendChild(link(prof.acs_periods[y],tableUrl(t,y)));li.appendChild(document.createTextNode(i<YRS.length-1?", ":""))});
-      const ln=el("div","sv");ln.appendChild(link("Saved data (all years; Brooklyn Heights tracts, Brooklyn, NYC)",api("api/profile/raw/"+t)));li.appendChild(ln)}
-    ol.appendChild(li)});
-  ss.appendChild(ol);box.appendChild(ss);box.appendChild(f);
+  box.appendChild(profileSourcesSec(prof));box.appendChild(f);
   v.appendChild(box);
 }
 
