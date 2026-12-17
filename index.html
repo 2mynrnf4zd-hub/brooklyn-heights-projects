@@ -569,6 +569,56 @@ function projection(prof){
   sec.appendChild(html("p","syncline",dcite("Households with no one 65+ are a little larger, have more school-age children and slightly fewer cars than the average household here, so that end of the range is higher for residents and children and lower for cars. Estimates, not forecasts: new buildings may house more or fewer children and cars than today's averages (large-family condos vs. small rentals), and planned projects may change or not be built.")));
   return sec;
 }
+function parkingSec(prof){
+  const P=prof.parking,PP=prof.parking_pipeline;if(!P)return null;
+  const N=v=>Math.round(v).toLocaleString("en-US"),R=(a,b)=>Math.round(a)===Math.round(b)?N(a):N(Math.min(a,b))+"–"+N(Math.max(a,b));
+  const off=P.off_street,C=P.on_street.cases,lo=C.low.spaces,mid=C.central.spaces,hi=C.high.spaces,cars=prof.acs[LATEST].bh.vehicles_available;
+  const resLo=off.unlicensed_garage_spaces.low+off.unlicensed_lot_spaces,resHi=off.unlicensed_garage_spaces.high+off.unlicensed_lot_spaces;
+  const other=x=>x.loading+x.reserved;
+  const totLo=off.licensed_total+resLo+lo.usable,totHi=off.licensed_total+resHi+hi.usable,totMid=off.licensed_total+Math.round((resLo+resHi)/2)+mid.usable;
+  const rows=(PP&&PP.rows)||[],add=g=>rows.filter(r=>r.g===g&&r.change).reduce((a,r)=>a+r.change,0),addB=add("building"),addP=add("planned");
+  const s=section("parking","Parking","Parking spaces, off street and on street");
+  s.querySelector(".sechead").appendChild(html("p",null,dcite("Garages and lots licensed for public parking are counted from their licenses[[pk_lic]]. Garages for a building's own residents need no license, so they're estimated from garage floor area in the city's property records[[pk_pluto]]. The city publishes no count of street spaces, so those are estimated from DOT's street and curb-sign data[[pk_cl]][[pk_signs]] and hydrant locations[[pk_hyd]]: ranges, not counts. Each space is counted once. For scale, residents keep about "+N(cars)+" cars[[m:vehicles_available]].")));
+  // how it adds up
+  const tb=el("div","tablebox"),t=el("table");t.innerHTML="<thead><tr><th>Spaces</th><th>How we know</th><th>Spaces</th></tr></thead>";
+  const body=el("tbody");const tr=(a,b,c,cls)=>{const r=el("tr",cls||null);r.appendChild(html("td",null,a));r.appendChild(html("td",null,b));r.appendChild(html("td","num",c));body.appendChild(r)};
+  tr("<strong>1. Garages and lots open to the public</strong>",dcite(off.licensed.length+" licensed garages and lots; counted from license capacity[[pk_lic]]"),N(off.licensed_total));
+  tr("<strong>2. Garages and lots for residents only</strong>",dcite("Estimated: "+N(off.unlicensed_garage_sf)+" sq ft of unlicensed garage space at "+off.sf_per_space.q1+"–"+off.sf_per_space.q3+" sq ft per car, plus about "+off.unlicensed_lot_spaces+" in small lots[[pk_pluto]]"),R(resLo,resHi));
+  tr("<strong>3. Free street parking</strong>","Estimated; alternate-side street-cleaning rules only",R(lo.free,hi.free)+'<div class="chg">central '+N(mid.free)+"</div>");
+  tr("<strong>4. Metered street parking</strong>","Estimated; metered daytime, free nights and Sundays",R(lo.metered,hi.metered)+'<div class="chg">central '+N(mid.metered)+"</div>");
+  tr("Street: loading zones and agency-reserved","Estimated; daytime truck loading and court/agency permits, open to anyone at night",R(other(lo),other(hi))+'<div class="chg">central '+N(other(mid))+"</div>");
+  tr("<strong>5. Total today</strong>","1 + 2 + 3 + 4 + loading/agency",R(totLo,totHi)+'<div class="chg">central '+N(totMid)+"</div>","totalrow");
+  tr("<strong>6. Projected from construction</strong>","From the projects below: under construction / planned (not yet built, not in the total)","+"+N(addB)+" / +"+N(addP),"grouprow");
+  t.appendChild(body);tb.appendChild(t);s.appendChild(tb);
+  // licensed facilities
+  const s2=el("div");s2.style.marginTop="22px";s2.appendChild(el("h3",null,"Licensed garages and lots"));
+  s2.appendChild(html("p","syncline",dcite("Active licenses inside Brooklyn Heights, with the vehicle capacity on each license[[pk_lic]]. Most are in apartment buildings and rent monthly spots to the public as well as residents ("+N(off.licensed_residential)+" of the "+N(off.licensed_total)+" spaces)[[pk_pluto]]."+(off.licensed_closed.length?" Closed since 2023: "+off.licensed_closed.map(c=>c.address+" ("+c.spaces+")").join(", ")+"[[pk_lic]].":""))));
+  const tb2=el("div","tablebox"),t2=el("table");t2.innerHTML="<thead><tr><th>Garage</th><th>Building</th><th>Operator</th><th>Cars</th></tr></thead>";const b2=el("tbody");
+  off.licensed.forEach(g=>{const r=el("tr");r.appendChild(el("td",null,g.address));r.appendChild(el("td",null,g.residential?"Apartments ("+N(g.homes)+" homes)":"Office or other"));r.appendChild(el("td",null,g.operator));r.appendChild(el("td","num",N(g.spaces)));b2.appendChild(r)});
+  t2.appendChild(b2);tb2.appendChild(t2);s2.appendChild(tb2);s.appendChild(s2);
+  // street detail
+  const s3=el("div");s3.style.marginTop="22px";s3.appendChild(el("h3",null,"Street parking, estimated"));
+  const tb3=el("div","tablebox"),t3=el("table");t3.innerHTML="<thead><tr><th>Curb</th><th>Low</th><th>Central</th><th>High</th></tr></thead>";const b3=el("tbody");
+  [["Free (street cleaning only)","free"],["Metered","metered"],["Truck/commercial loading (daytime)","loading"],["Agency-reserved, mostly courts (weekdays)","reserved"],["<strong>Usable curb</strong>","usable"],['<span class="muted">Lost to no-standing, fire and bus zones</span>',"no_standing"],['<span class="muted">Lost to hydrants (15 ft each side)</span>',"hydrants"]]
+    .forEach(([l,k])=>{const r=el("tr",k==="usable"?"totalrow":null);r.appendChild(html("td",null,l));[lo,mid,hi].forEach(x=>r.appendChild(el("td","num",N(x[k]))));b3.appendChild(r)});
+  t3.appendChild(b3);tb3.appendChild(t3);s3.appendChild(tb3);
+  const top=Object.entries(C.central.by_street).slice(0,8).map(([k,v])=>k.replace(/\b(\w)(\w*)/g,(m,a,b)=>a+b.toLowerCase())+" "+v).join(", ");
+  s3.appendChild(html("p","syncline",dcite("Low / central / high: "+C.low.corner_ft+"/"+C.central.corner_ft+"/"+C.high.corner_ft+" ft lost at each corner and "+C.low.ft_per_car+"/"+C.central.ft_per_car+"/"+C.high.ft_per_car+" ft per car. Method: the block sides with a parking lane in DOT's street centerline[[pk_cl]], less the no-standing, no-stopping, fire, bus and hotel zones in DOT's sign inventory[[pk_signs]] and 15 ft either side of each hydrant[[pk_hyd]]. A block side with meter signs counts as metered. Driveways and curb cuts aren't in any city data and aren't subtracted, so the true number is probably a few percent lower. Most spaces (central): "+top+".")));
+  s.appendChild(s3);
+  // pipeline
+  if(PP){const s4=el("div");s4.style.marginTop="22px";s4.appendChild(el("h3",null,"Projected: spaces in buildings under construction or planned"));
+    s4.appendChild(html("p","syncline","Not built yet, and not in the totals above. Spaces as published by the developer or in filings; blank where none is reported."));
+    const tb4=el("div","tablebox"),t4=el("table");t4.innerHTML="<thead><tr><th>Project</th><th>New spaces</th><th>Who can park</th><th>Notes</th></tr></thead>";const b4=el("tbody");
+    Object.entries(PP.groups).forEach(([g,label])=>{const gr=el("tr","grouprow");gr.appendChild(html("td",null,"<strong>"+esc(label)+"</strong>"));gr.lastChild.colSpan=4;b4.appendChild(gr);
+      rows.filter(r=>r.g===g).forEach(r=>{const x=el("tr");const nm=el("td");if(r.slug){const a=el("a",null,r.name);a.href="#"+r.slug;nm.appendChild(a)}else nm.textContent=r.name;x.appendChild(nm);
+        x.appendChild(html("td","num",r.change?"+"+N(r.change)+dcite(" [["+r.cite+"]]"):'<span class="muted">—</span>'));
+        x.appendChild(el("td",null,{residents:"Residents",mixed:"Public and residents",public:"Public"}[r.access]||"—"));x.appendChild(html("td",null,dcite(esc(r.note))));b4.appendChild(x)});
+      const st=el("tr","totalrow");st.appendChild(el("td",null,"Subtotal (projected)"));st.appendChild(el("td","num","+"+N(add(g))));st.appendChild(el("td"));st.appendChild(el("td"));b4.appendChild(st)});
+    t4.appendChild(b4);tb4.appendChild(t4);s4.appendChild(tb4);
+    const nt=el("div","notes");PP.notes.forEach(x=>nt.appendChild(html("p",null,dcite(esc(x)))));nt.appendChild(html("p",null,dcite(esc(PP.history))));
+    nt.appendChild(html("p",null,"Spaces built "+esc(fmtD(P.built))+" by scripts/build_parking.py; project list reviewed "+esc(fmtD(PP.reviewed))+"."));s4.appendChild(nt);s.appendChild(s4)}
+  return s;
+}
 function profileSourcesSec(prof){
   const ss=section("sources","Sources","Where every number comes from","Each small number links to its source. The Census responses behind every chart are kept (saved data), so the figures can be rebuilt even if the Census site changes.");
   const ol=el("ol","srclist");DSRC.forEach(t=>{const li=el("li");
@@ -616,6 +666,7 @@ async function dataPage(){
     ["Money and housing","Income, rent and ownership",["median_household_income_real","mean_gross_rent_real","pct_rent_burdened","pct_owner_occupied","pct_owner_homes_1m_plus","pct_poverty","housing_units","households","pct_bachelors_plus"]],
     ["Getting around","Cars and commuting",["pct_households_no_car","vehicles_available","vehicles_per_household","pct_commute_transit","pct_work_from_home","pct_commute_walk","pct_commute_drive","pct_commute_bike","pct_renter_households_no_car"]]];
   groups.forEach(([eb,title,keys])=>{const s=section("g-"+eb,eb,title);const g=el("div","multiples");keys.forEach(k=>g.appendChild(mini(prof,k)));s.appendChild(g);box.appendChild(s)});
+  const pks=parkingSec(prof);if(pks)box.appendChild(pks);
   const NT=nhTotals(prof);
   // what it suggests
   const ns=section("needs","Reading the numbers","What this suggests for neighborhood needs");const nl=el("div","notes");
